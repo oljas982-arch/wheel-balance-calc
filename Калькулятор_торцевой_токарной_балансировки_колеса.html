@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Калькулятор торцевой балансировки колеса</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            industrial: {
+              950: '#0b0e14',
+              900: '#111622',
+              800: '#1a2234',
+              700: '#263147',
+              600: '#374663',
+              accent: '#f59e0b',
+              accentHover: '#d97706',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Кастомная стилизация ползунков для удобного управления у станка */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #263147;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -7px;
+      background-color: #f59e0b;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      border: 3px solid #111622;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover,
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+      background-color: #fbbf24;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #263147;
+    }
+    input[type="range"]::-moz-range-thumb {
+      background-color: #f59e0b;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      border: 3px solid #111622;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+    }
+    /* Убираем стандартные стрелки у number input */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-industrial-950 text-slate-100 font-sans antialiased selection:bg-amber-500 selection:text-slate-950 min-h-screen flex flex-col">
+
+  <!-- Шапка приложения в стиле ЧПУ-пульта -->
+  <header class="bg-industrial-900 border-b border-industrial-700/80 sticky top-0 z-30 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="5" stroke-dasharray="3 2" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            Торцевая балансировка колеса (ЧПУ / Токарный)
+          </h1>
+          <p class="text-xs text-slate-400">Точный расчет серповидной канавки на торце между наружным и внутренним диаметрами</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="resetBtn" type="button" class="px-3 py-2 rounded-xl bg-industrial-800 hover:bg-industrial-700 text-slate-300 text-xs sm:text-sm font-medium border border-industrial-700 transition active:scale-95">
+          Сброс
+        </button>
+        <button id="copyBtn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold shadow-md shadow-amber-500/20 transition flex items-center gap-1.5 active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Копировать карту</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контент -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ЛЕВАЯ КОЛОНКА: Входные параметры (5 колонок) -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- Блок 1: Угол наклона детали -->
+        <div class="bg-industrial-900 rounded-2xl border border-industrial-700/80 p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-industrial-800 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              1. Наклон детали в патроне
+            </h2>
+            <span id="effectiveAngleBadge" class="font-mono text-xs font-bold bg-amber-500/15 text-amber-400 px-2.5 py-1 rounded-lg border border-amber-500/30">
+              α = 2.00°
+            </span>
+          </div>
+
+          <!-- Переключатель 3 способов задания наклона -->
+          <div class="grid grid-cols-3 gap-1.5 bg-industrial-800 p-1 rounded-xl border border-industrial-700">
+            <button id="tiltModeAngleBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold bg-industrial-700 text-amber-400 border border-amber-500/30 transition text-center">
+              Угол α (°)
+            </button>
+            <button id="tiltModeShimBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center">
+              Пластина t
+            </button>
+            <button id="tiltModeRunoutBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center">
+              Биение ΔZ
+            </button>
+          </div>
+
+          <!-- Способ A: Прямой ввод угла α -->
+          <div id="tiltAngleWrap" class="space-y-2">
+            <div class="flex justify-between items-center gap-2">
+              <label for="angleInput" class="text-sm font-medium text-slate-300">Угол наклона детали α</label>
+              <div class="flex items-center bg-industrial-800 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                <input id="angleInput" type="number" step="0.05" min="0.1" max="20" value="2.0" class="w-24 bg-transparent px-3 py-1.5 text-right font-mono font-bold text-white text-base focus:outline-none" />
+                <span class="pr-3 text-xs font-semibold text-slate-400">°</span>
+              </div>
+            </div>
+            <input id="angleSlider" type="range" min="0.2" max="10" step="0.1" value="2.0" class="w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-slate-500">
+              <span>0.2°</span>
+              <span>2.5°</span>
+              <span>5.0°</span>
+              <span>10.0°</span>
+            </div>
+          </div>
+
+          <!-- Способ B: Через толщину пластины t под 1 кулачок 3-кулачкового патрона -->
+          <div id="tiltShimWrap" class="hidden space-y-4 bg-industrial-800/60 p-3.5 rounded-xl border border-industrial-700">
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Пластина <strong class="text-amber-400">t</strong> под 1 кулачок 3-кулачкового патрона на диаметре опоры <strong class="text-amber-400">D<sub>заж</sub></strong>: <span class="font-mono text-slate-400">tan(α) = t / (0.75 · D<sub>заж</sub>)</span>
+            </p>
+            
+            <div class="space-y-1.5">
+              <div class="flex justify-between items-center gap-2">
+                <label for="shimThicknessInput" class="text-xs font-medium text-slate-300">Толщина пластины t</label>
+                <div class="flex items-center bg-industrial-900 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="shimThicknessInput" type="number" step="0.1" min="0.2" max="50" value="6.0" class="w-20 bg-transparent px-2.5 py-1 text-right font-mono font-bold text-white text-sm focus:outline-none" />
+                  <span class="pr-2.5 text-xs text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="shimThicknessSlider" type="range" min="0.5" max="25" step="0.5" value="6.0" class="w-full" />
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between items-center gap-2">
+                <label for="shimBaseDiaInput" class="text-xs font-medium text-slate-300">Диаметр зажима D<sub>заж</sub></label>
+                <div class="flex items-center bg-industrial-900 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="shimBaseDiaInput" type="number" step="1" min="40" max="1000" value="230" class="w-20 bg-transparent px-2.5 py-1 text-right font-mono font-bold text-white text-sm focus:outline-none" />
+                  <span class="pr-2.5 text-xs text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="shimBaseDiaSlider" type="range" min="80" max="500" step="2" value="230" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Способ C: Через фактическое торцевое биение ΔZ по индикатору -->
+          <div id="tiltRunoutWrap" class="hidden space-y-4 bg-industrial-800/60 p-3.5 rounded-xl border border-industrial-700">
+            <p class="text-xs text-slate-300 leading-relaxed">
+              По часовому индикатору после затяжки патрона: <span class="font-mono text-slate-400">tan(α) = ΔZ / D<sub>изм</sub></span>
+            </p>
+            
+            <div class="space-y-1.5">
+              <div class="flex justify-between items-center gap-2">
+                <label for="runoutDeltaZInput" class="text-xs font-medium text-slate-300">Торцевое биение ΔZ (размах)</label>
+                <div class="flex items-center bg-industrial-900 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="runoutDeltaZInput" type="number" step="0.1" min="0.1" max="80" value="12.0" class="w-20 bg-transparent px-2.5 py-1 text-right font-mono font-bold text-white text-sm focus:outline-none" />
+                  <span class="pr-2.5 text-xs text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="runoutDeltaZSlider" type="range" min="0.5" max="40" step="0.5" value="12.0" class="w-full" />
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between items-center gap-2">
+                <label for="runoutMeasureDiaInput" class="text-xs font-medium text-slate-300">Диаметр замера индикатором D<sub>изм</sub></label>
+                <div class="flex items-center bg-industrial-900 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="runoutMeasureDiaInput" type="number" step="1" min="40" max="1000" value="350" class="w-20 bg-transparent px-2.5 py-1 text-right font-mono font-bold text-white text-sm focus:outline-none" />
+                  <span class="pr-2.5 text-xs text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="runoutMeasureDiaSlider" type="range" min="100" max="650" step="2" value="350" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Блок 2: Геометрия торцевой канавки -->
+        <div class="bg-industrial-900 rounded-2xl border border-industrial-700/80 p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-industrial-800 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              2. Геометрия торцевой канавки
+            </h2>
+            <span id="dMidBadge" class="font-mono text-xs bg-industrial-800 text-cyan-400 px-2.5 py-1 rounded-lg border border-industrial-700">
+              D<sub>ср</sub> = 340.0 мм
+            </span>
+          </div>
+
+          <!-- Переключатель способа задания границ канавки -->
+          <div class="grid grid-cols-2 gap-1.5 bg-industrial-800 p-1 rounded-xl border border-industrial-700">
+            <button id="grooveModeWidthBtn" type="button" class="py-2 px-2.5 rounded-lg text-xs font-semibold bg-industrial-700 text-amber-400 border border-amber-500/30 transition text-center">
+              D<sub>нач</sub> и ширина b
+            </button>
+            <button id="grooveModeEndBtn" type="button" class="py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center">
+              D<sub>нач</sub> и D<sub>кон</sub>
+            </button>
+          </div>
+
+          <!-- Диаметр начала канавки D_нач (общий для обоих режимов) -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center gap-2">
+              <label for="dStartInput" class="text-sm font-medium text-slate-300">Диаметр начала канавки D<sub>нач</sub></label>
+              <div class="flex items-center bg-industrial-800 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                <input id="dStartInput" type="number" step="0.5" min="40" max="1000" value="360" class="w-24 bg-transparent px-3 py-1.5 text-right font-mono font-bold text-white text-base focus:outline-none" />
+                <span class="pr-3 text-xs font-semibold text-slate-400">мм</span>
+              </div>
+            </div>
+            <input id="dStartSlider" type="range" min="100" max="650" step="1" value="360" class="w-full" />
+          </div>
+
+          <!-- Подрежим 1: Задание ширины b и направления подачи -->
+          <div id="grooveByWidthWrap" class="space-y-4 pt-1">
+            <div class="space-y-2">
+              <div class="flex justify-between items-center gap-2">
+                <label for="widthBInput" class="text-sm font-medium text-slate-300">Радиальная ширина канавки b</label>
+                <div class="flex items-center bg-industrial-800 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="widthBInput" type="number" step="0.5" min="1" max="150" value="10.0" class="w-24 bg-transparent px-3 py-1.5 text-right font-mono font-bold text-white text-base focus:outline-none" />
+                  <span class="pr-3 text-xs font-semibold text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="widthBSlider" type="range" min="2" max="60" step="0.5" value="10.0" class="w-full" />
+            </div>
+
+            <!-- Направление радиальной подачи по торцу -->
+            <div class="space-y-1.5">
+              <span class="block text-xs font-medium text-slate-400">Направление подачи резца по торцу:</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="dirInwardBtn" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/50 transition text-left">
+                  <span class="block font-bold">К центру (↓ Ø)</span>
+                  <span class="text-[11px] font-mono text-slate-400">D<sub>кон</sub> = D<sub>нач</sub> − 2b</span>
+                </button>
+                <button id="dirOutwardBtn" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-industrial-800 text-slate-400 border border-industrial-700 hover:text-white transition text-left">
+                  <span class="block font-bold">От центра (↑ Ø)</span>
+                  <span class="text-[11px] font-mono text-slate-400">D<sub>кон</sub> = D<sub>нач</sub> + 2b</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Подрежим 2: Прямое задание D_кон -->
+          <div id="grooveByEndWrap" class="hidden space-y-2 pt-1">
+            <div class="flex justify-between items-center gap-2">
+              <label for="dEndInput" class="text-sm font-medium text-slate-300">Конечный диаметр канавки D<sub>кон</sub></label>
+              <div class="flex items-center bg-industrial-800 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                <input id="dEndInput" type="number" step="0.5" min="30" max="1000" value="340" class="w-24 bg-transparent px-3 py-1.5 text-right font-mono font-bold text-white text-base focus:outline-none" />
+                <span class="pr-3 text-xs font-semibold text-slate-400">мм</span>
+              </div>
+            </div>
+            <input id="dEndSlider" type="range" min="80" max="650" step="1" value="340" class="w-full" />
+            <p class="text-[11px] text-slate-400">Ширина канавки <span class="font-mono text-slate-200">b = |D<sub>нач</sub> − D<sub>кон</sub>| / 2</span> вычисляется автоматически.</p>
+          </div>
+        </div>
+
+        <!-- Блок 3: Дисбаланс и материал -->
+        <div class="bg-industrial-900 rounded-2xl border border-industrial-700/80 p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-industrial-800 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              3. Материал и масса дисбаланса
+            </h2>
+            <span id="densityBadge" class="font-mono text-xs bg-industrial-800 text-slate-300 px-2.5 py-1 rounded-lg border border-industrial-700">
+              ρ = 2.70 г/см³
+            </span>
+          </div>
+
+          <!-- Материал -->
+          <div class="space-y-2">
+            <label for="materialSelect" class="block text-sm font-medium text-slate-300">Материал колеса</label>
+            <select id="materialSelect" class="w-full bg-industrial-800 border border-industrial-600 rounded-xl px-3.5 py-3 text-white text-sm font-medium focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+              <option value="2.70" selected>Алюминиевый сплав (литье / ковка) — 2.70 г/см³</option>
+              <option value="7.85">Сталь (штампованный диск) — 7.85 г/см³</option>
+              <option value="1.80">Магниевый сплав (спортивная ковка) — 1.80 г/см³</option>
+              <option value="4.50">Титан — 4.50 г/см³</option>
+              <option value="custom">Свой вариант (ввести плотность вручную)</option>
+            </select>
+          </div>
+
+          <!-- Ручной ввод плотности -->
+          <div id="customDensityWrap" class="hidden space-y-2 bg-industrial-800/60 p-3.5 rounded-xl border border-industrial-700">
+            <label for="customDensityInput" class="block text-xs font-medium text-slate-300">Плотность материала ρ (г/см³)</label>
+            <input id="customDensityInput" type="number" step="0.01" min="0.5" max="25" value="2.70" class="w-full bg-industrial-900 border border-industrial-600 rounded-xl px-3 py-2 font-mono text-white text-base focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <!-- Масса с балансировочного станка m_станок -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center gap-2">
+              <label for="massInput" class="text-sm font-medium text-slate-300">Дисбаланс со станка m<sub>станок</sub></label>
+              <div class="flex items-center bg-industrial-800 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                <input id="massInput" type="number" step="0.5" min="0.5" max="500" value="20" class="w-24 bg-transparent px-3 py-1.5 text-right font-mono font-bold text-white text-base focus:outline-none" />
+                <span class="pr-3 text-xs font-semibold text-slate-400">г</span>
+              </div>
+            </div>
+            <input id="massSlider" type="range" min="1" max="150" step="0.5" value="20" class="w-full" />
+          </div>
+
+          <!-- Пересчет плеча дисбаланса через диаметр установки грузика D_груза -->
+          <div class="pt-2 border-t border-industrial-800">
+            <label class="flex items-center justify-between cursor-pointer gap-3 select-none">
+              <div>
+                <span class="block text-sm font-medium text-slate-200">Пересчет по диаметру грузика D<sub>груза</sub></span>
+                <span class="block text-xs text-slate-400">Компенсация плеча: m<sub>факт</sub> = m<sub>станок</sub> · (D<sub>груза</sub> / D<sub>ср</sub>)</span>
+              </div>
+              <div class="relative inline-flex items-center shrink-0">
+                <input id="adjustRadiusToggle" type="checkbox" checked class="sr-only peer" />
+                <div class="w-12 h-7 bg-industrial-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              </div>
+            </label>
+
+            <div id="rimDiameterWrap" class="mt-3.5 bg-industrial-800/70 p-3.5 rounded-xl border border-industrial-700 space-y-2">
+              <div class="flex justify-between items-center gap-2">
+                <label for="rimDiameterInput" class="text-xs font-medium text-slate-300">Диаметр установки груза D<sub>груза</sub></label>
+                <div class="flex items-center bg-industrial-900 border border-industrial-600 rounded-xl overflow-hidden focus-within:border-amber-500">
+                  <input id="rimDiameterInput" type="number" step="1" min="80" max="1000" value="406" class="w-20 bg-transparent px-2.5 py-1 text-right font-mono font-bold text-white text-sm focus:outline-none" />
+                  <span class="pr-2.5 text-xs text-slate-400">мм</span>
+                </div>
+              </div>
+              <input id="rimDiameterSlider" type="range" min="250" max="650" step="1" value="406" class="w-full" />
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span>15" ≈ 381 мм</span>
+                <span>16" ≈ 406 мм</span>
+                <span>18" ≈ 457 мм</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ПРАВАЯ КОЛОНКА: Результаты, SVG-схема и памятка токаря (7 колонок) -->
+      <section class="lg:col-span-7 space-y-5">
+
+        <!-- Предупреждения -->
+        <div id="warningBanner" class="hidden bg-amber-500/15 border border-amber-500/50 rounded-2xl p-4 flex items-start gap-3 text-amber-200 shadow-md">
+          <svg class="w-6 h-6 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <div class="text-xs sm:text-sm space-y-1">
+            <p class="font-bold text-amber-300">Технологическое предупреждение</p>
+            <p id="warningText" class="text-amber-100/90 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- 4 Главные карточки ЧПУ-параметров -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+          <!-- Карточка 1: Глубина врезания h_max по оси Z -->
+          <div class="bg-gradient-to-br from-industrial-900 to-industrial-800 rounded-2xl border-2 border-amber-500/70 p-5 shadow-xl relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-bl-full pointer-events-none"></div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400 block mb-1">
+              Макс. глубина врезания h<sub>max</sub> (по оси Z)
+            </span>
+            <div class="flex items-baseline gap-2 my-1">
+              <span id="resDepthValue" class="font-mono text-3xl sm:text-4xl font-extrabold text-white tracking-tight">2.45</span>
+              <span class="font-mono text-base font-bold text-amber-400">мм</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-2">
+              От точки первого касания в самой высокой точке торца
+            </p>
+          </div>
+
+          <!-- Карточка 2: Конечный диаметр D_кон -->
+          <div class="bg-gradient-to-br from-industrial-900 to-industrial-800 rounded-2xl border-2 border-cyan-500/50 p-5 shadow-xl relative overflow-hidden">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 block mb-1">
+              Конечный диаметр канавки D<sub>кон</sub>
+            </span>
+            <div class="flex items-baseline gap-2 my-1">
+              <span id="resDEndValue" class="font-mono text-3xl sm:text-4xl font-extrabold text-white tracking-tight">340.0</span>
+              <span class="font-mono text-base font-bold text-cyan-400">мм</span>
+            </div>
+            <p id="resDEndSub" class="text-xs text-slate-400 mt-2">
+              От D<sub>нач</sub> = <strong class="text-slate-200 font-mono">360.0 мм</strong> (ширина <strong class="text-slate-200 font-mono">b = 10.0 мм</strong>)
+            </p>
+          </div>
+
+          <!-- Карточка 3: Длина серповидной дуги L_дуги -->
+          <div class="bg-industrial-900 rounded-2xl border border-industrial-700 p-5 shadow-lg">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 block mb-1">
+              Длина дуги серпа L<sub>дуги</sub>
+            </span>
+            <div class="flex items-baseline gap-2 my-1">
+              <span id="resArcLenValue" class="font-mono text-2xl sm:text-3xl font-extrabold text-white">148.2</span>
+              <span class="font-mono text-sm font-bold text-emerald-400">мм</span>
+            </div>
+            <p id="resArcAngleSub" class="text-xs text-slate-400 mt-2">
+              Угол охвата дуги: <strong class="text-slate-200 font-mono">48.5°</strong> (13.5% окружности)
+            </p>
+          </div>
+
+          <!-- Карточка 4: Фактическая масса и объем съема -->
+          <div class="bg-industrial-900 rounded-2xl border border-industrial-700 p-5 shadow-lg">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              Фактическая масса съема m<sub>факт</sub>
+            </span>
+            <div class="flex items-baseline gap-2 my-1">
+              <span id="resMassFactValue" class="font-mono text-2xl sm:text-3xl font-extrabold text-white">23.2</span>
+              <span class="font-mono text-sm font-bold text-slate-400">г</span>
+            </div>
+            <p id="resVolumeSub" class="text-xs text-slate-400 mt-2">
+              Объем снятого металла: <strong class="text-slate-200 font-mono">V = 8.59 см³</strong>
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Интерактивная SVG-схема торца + разрез сбоку -->
+        <div class="bg-industrial-900 rounded-2xl border border-industrial-700/80 p-5 shadow-lg space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 3v18M3 12h18" stroke-dasharray="2 2"/>
+              </svg>
+              Схема торцевой канавки и разреза
+            </h3>
+            <span class="text-[11px] font-mono text-slate-400 bg-industrial-800 px-2.5 py-1 rounded-lg border border-industrial-700">
+              Вид на торец + Разрез по оси Z
+            </span>
+          </div>
+
+          <div class="w-full bg-industrial-950 rounded-xl border border-industrial-800 p-2 overflow-hidden">
+            <svg id="schemeSvg" viewBox="0 0 700 300" class="w-full h-auto block select-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- Сетка чертежа -->
+                <pattern id="blueprintGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.6" />
+                </pattern>
+                <!-- Штриховка металла -->
+                <pattern id="metalHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#334155" stroke-width="1.5" />
+                </pattern>
+                <!-- Штриховка зоны канавки -->
+                <pattern id="grooveHatch" width="6" height="6" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="#f59e0b" stroke-width="1.6" stroke-opacity="0.85" />
+                </pattern>
+              </defs>
+
+              <!-- Фон -->
+              <rect width="700" height="300" fill="url(#blueprintGrid)" />
+
+              <!-- Разделительная линия между видами -->
+              <line x1="335" y1="15" x2="335" y2="285" stroke="#263147" stroke-width="1.5" stroke-dasharray="4 4" />
+
+              <!-- ЛЕВЫЙ ВИД: ВИД НА ТОРЦОВУЮ ПЛОСКОСТЬ КОЛЕСА (центр x=168, y=158) -->
+              <g id="frontFaceView">
+                <text x="16" y="24" fill="#94a3b8" font-size="11" font-family="Inter, sans-serif" font-weight="700">ВИД НА ТОРЕЦ ДИСКА</text>
+
+                <!-- Наружный контур колеса -->
+                <circle cx="168" cy="158" r="106" fill="#1e293b" fill-opacity="0.45" stroke="#64748b" stroke-width="1.8" />
+                
+                <!-- Внутреннее отверстие (ступица / окно) -->
+                <circle cx="168" cy="158" r="36" fill="#0b0e14" stroke="#64748b" stroke-width="1.5" />
+
+                <!-- Кольцевая траектория между D_нач и D_кон (пунктир) -->
+                <circle id="svgCircleOuter" cx="168" cy="158" r="84" fill="none" stroke="#06b6d4" stroke-width="1" stroke-dasharray="4 3" />
+                <circle id="svgCircleInner" cx="168" cy="158" r="68" fill="none" stroke="#06b6d4" stroke-width="1" stroke-dasharray="4 3" />
+
+                <!-- Сектор серповидной торцевой канавки (обновляется динамически) -->
+                <path id="svgGrooveSector" d="" fill="url(#grooveHatch)" stroke="#f59e0b" stroke-width="2" />
+
+                <!-- Осевые линии центра -->
+                <line x1="52" y1="158" x2="284" y2="158" stroke="#475569" stroke-width="0.9" stroke-dasharray="8 3 2 3" />
+                <line x1="168" y1="42" x2="168" y2="274" stroke="#475569" stroke-width="0.9" stroke-dasharray="8 3 2 3" />
+
+                <!-- Размерная дуга длины L_дуги -->
+                <path id="svgFrontArcDim" d="" fill="none" stroke="#10b981" stroke-width="1.8" />
+                <text id="svgFrontArcText" x="168" y="42" text-anchor="middle" fill="#10b981" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">Lдуги = 148.2 мм</text>
+
+                <!-- Выноска ширины канавки b -->
+                <line id="svgWidthBar" x1="236" y1="158" x2="252" y2="158" stroke="#06b6d4" stroke-width="2.5" />
+                <text id="svgWidthLabel" x="256" y="153" fill="#06b6d4" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">b=10</text>
+
+                <text x="168" y="286" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="Inter, sans-serif">Тяжелая сторона (сверху, φ = 0°)</text>
+              </g>
+
+              <!-- ПРАВЫЙ ВИД: РАЗРЕЗ СБОКУ (НАКЛОН α И ГЛУБИНА h_max ПО ОСИ Z) -->
+              <g id="sideSectionView">
+                <text x="352" y="24" fill="#94a3b8" font-size="11" font-family="Inter, sans-serif" font-weight="700">РАЗРЕЗ СБОКУ (ПОДАЧА ПО X И Z)</text>
+
+                <!-- Ось шпинделя -->
+                <line x1="352" y1="158" x2="684" y2="158" stroke="#06b6d4" stroke-width="1.1" stroke-dasharray="12 4 2 4" />
+                <text x="355" y="152" fill="#06b6d4" font-size="9.5" font-family="JetBrains Mono, monospace">Ось шпинделя</text>
+
+                <!-- Патрон и кулачки -->
+                <rect x="356" y="96" width="42" height="124" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                <rect x="398" y="106" width="20" height="15" rx="2" fill="#334155" stroke="#64748b" stroke-width="1.2" />
+                <rect x="398" y="195" width="20" height="15" rx="2" fill="#334155" stroke="#64748b" stroke-width="1.2" />
+
+                <!-- Подкладка под верхний кулачок -->
+                <rect id="svgSideShim" x="418" y="107" width="10" height="13" rx="1" fill="#f59e0b" />
+                <text id="svgSideShimText" x="400" y="92" fill="#f59e0b" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">Пластина</text>
+
+                <!-- Наклоненное колесо (сечение обода сверху и снизу) -->
+                <g id="svgTiltedDisc" transform="translate(505, 158) rotate(-8)">
+                  <!-- Верхняя полка обода -->
+                  <rect x="-55" y="-82" width="110" height="46" rx="3" fill="url(#metalHatch)" stroke="#94a3b8" stroke-width="1.8" />
+                  <!-- Ступичная перемычка -->
+                  <rect x="-22" y="-36" width="44" height="72" fill="url(#metalHatch)" stroke="#64748b" stroke-width="1.4" />
+                  <!-- Нижняя полка обода -->
+                  <rect x="-55" y="36" width="110" height="46" rx="3" fill="url(#metalHatch)" stroke="#94a3b8" stroke-width="1.8" />
+                </g>
+
+                <!-- Снятая торцевая канавка сверху (пересчитывается динамически) -->
+                <polygon id="svgSideCutPoly" points="540,76 562,76 562,96 540,96" fill="url(#grooveHatch)" stroke="#f59e0b" stroke-width="1.8" />
+
+                <!-- Резец, заходящий с правого торца -->
+                <g id="svgSideCutter" transform="translate(540, 96)">
+                  <polygon points="0,0 16,-10 48,-10 48,4 16,4" fill="#06b6d4" fill-opacity="0.25" stroke="#06b6d4" stroke-width="1.5" />
+                  <circle cx="0" cy="0" r="2.5" fill="#f59e0b" />
+                  <text x="18" y="-14" fill="#06b6d4" font-size="10" font-family="Inter, sans-serif" font-weight="600">Резец</text>
+                </g>
+
+                <!-- Размерная линия глубины h_max по Z -->
+                <line id="svgSideDepthLine" x1="540" y1="62" x2="562" y2="62" stroke="#f59e0b" stroke-width="1.6" />
+                <line id="svgSideDepthTick1" x1="540" y1="58" x2="540" y2="76" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2 2" />
+                <line id="svgSideDepthTick2" x1="562" y1="58" x2="562" y2="76" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2 2" />
+                <text id="svgSideDepthText" x="551" y="54" text-anchor="middle" fill="#f59e0b" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">hmax = 2.45</text>
+
+                <!-- Обозначение угла наклона α -->
+                <text id="svgSideAngleText" x="625" y="146" fill="#f59e0b" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">α = 2.00°</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Пошаговая памятка для токаря -->
+        <div class="bg-industrial-900 rounded-2xl border border-industrial-700/80 p-5 shadow-lg space-y-3">
+          <div class="flex items-center justify-between border-b border-industrial-800 pb-2.5">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+              Пошаговая инструкция у станка
+            </h3>
+            <span class="text-[11px] font-mono text-slate-400">Алгоритм прохода</span>
+          </div>
+
+          <ol id="operatorStepsList" class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <!-- Заполняется динамически из JS -->
+          </ol>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Всплывающее уведомление о копировании -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-semibold border border-emerald-400/40">
+    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span>Карта наладки скопирована в буфер</span>
+  </div>
+
+  <script>
+    /**
+     * Состояние калькулятора торцевой балансировки
+     */
+    const state = {
+      tiltMode: 'angle',        // 'angle' | 'shim' | 'runout'
+      angleDeg: 2.0,            // градусы (прямой ввод)
+      shimThickness: 6.0,       // мм (толщина подкладки t)
+      shimBaseDia: 230,         // мм (диаметр зажима D_заж)
+      runoutDeltaZ: 12.0,       // мм (торцевое биение ΔZ)
+      runoutMeasureDia: 350,    // мм (диаметр замера индикатором D_изм)
+
+      grooveMode: 'width',      // 'width' (D_нач и b) | 'end' (D_нач и D_кон)
+      dStart: 360.0,            // мм (D_нач)
+      widthB: 10.0,             // мм (радиальная ширина b)
+      feedDirection: 'inward',  // 'inward' (к центру: D_кон = D_нач - 2b) | 'outward' (от центра: D_кон = D_нач + 2b)
+      dEnd: 340.0,              // мм (D_кон при прямом задании)
+
+      density: 2.70,            // г/см³
+      isCustomDensity: false,
+      massMachine: 20.0,        // г (дисбаланс со станка m_станок)
+      adjustRadius: true,       // учитывать ли диаметр установки грузика D_груза
+      rimDiameter: 406          // мм (D_груза)
+    };
+
+    // Кэш элементов DOM
+    const els = {
+      // Наклон
+      effectiveAngleBadge: document.getElementById('effectiveAngleBadge'),
+      tiltModeAngleBtn: document.getElementById('tiltModeAngleBtn'),
+      tiltModeShimBtn: document.getElementById('tiltModeShimBtn'),
+      tiltModeRunoutBtn: document.getElementById('tiltModeRunoutBtn'),
+      tiltAngleWrap: document.getElementById('tiltAngleWrap'),
+      angleInput: document.getElementById('angleInput'),
+      angleSlider: document.getElementById('angleSlider'),
+      tiltShimWrap: document.getElementById('tiltShimWrap'),
+      shimThicknessInput: document.getElementById('shimThicknessInput'),
+      shimThicknessSlider: document.getElementById('shimThicknessSlider'),
+      shimBaseDiaInput: document.getElementById('shimBaseDiaInput'),
+      shimBaseDiaSlider: document.getElementById('shimBaseDiaSlider'),
+      tiltRunoutWrap: document.getElementById('tiltRunoutWrap'),
+      runoutDeltaZInput: document.getElementById('runoutDeltaZInput'),
+      runoutDeltaZSlider: document.getElementById('runoutDeltaZSlider'),
+      runoutMeasureDiaInput: document.getElementById('runoutMeasureDiaInput'),
+      runoutMeasureDiaSlider: document.getElementById('runoutMeasureDiaSlider'),
+
+      // Геометрия канавки
+      dMidBadge: document.getElementById('dMidBadge'),
+      grooveModeWidthBtn: document.getElementById('grooveModeWidthBtn'),
+      grooveModeEndBtn: document.getElementById('grooveModeEndBtn'),
+      dStartInput: document.getElementById('dStartInput'),
+      dStartSlider: document.getElementById('dStartSlider'),
+      grooveByWidthWrap: document.getElementById('grooveByWidthWrap'),
+      widthBInput: document.getElementById('widthBInput'),
+      widthBSlider: document.getElementById('widthBSlider'),
+      dirInwardBtn: document.getElementById('dirInwardBtn'),
+      dirOutwardBtn: document.getElementById('dirOutwardBtn'),
+      grooveByEndWrap: document.getElementById('grooveByEndWrap'),
+      dEndInput: document.getElementById('dEndInput'),
+      dEndSlider: document.getElementById('dEndSlider'),
+
+      // Материал и дисбаланс
+      densityBadge: document.getElementById('densityBadge'),
+      materialSelect: document.getElementById('materialSelect'),
+      customDensityWrap: document.getElementById('customDensityWrap'),
+      customDensityInput: document.getElementById('customDensityInput'),
+      massInput: document.getElementById('massInput'),
+      massSlider: document.getElementById('massSlider'),
+      adjustRadiusToggle: document.getElementById('adjustRadiusToggle'),
+      rimDiameterWrap: document.getElementById('rimDiameterWrap'),
+      rimDiameterInput: document.getElementById('rimDiameterInput'),
+      rimDiameterSlider: document.getElementById('rimDiameterSlider'),
+
+      // Результаты
+      warningBanner: document.getElementById('warningBanner'),
+      warningText: document.getElementById('warningText'),
+      resDepthValue: document.getElementById('resDepthValue'),
+      resDEndValue: document.getElementById('resDEndValue'),
+      resDEndSub: document.getElementById('resDEndSub'),
+      resArcLenValue: document.getElementById('resArcLenValue'),
+      resArcAngleSub: document.getElementById('resArcAngleSub'),
+      resMassFactValue: document.getElementById('resMassFactValue'),
+      resVolumeSub: document.getElementById('resVolumeSub'),
+      operatorStepsList: document.getElementById('operatorStepsList'),
+
+      // SVG элементы
+      svgCircleOuter: document.getElementById('svgCircleOuter'),
+      svgCircleInner: document.getElementById('svgCircleInner'),
+      svgGrooveSector: document.getElementById('svgGrooveSector'),
+      svgFrontArcDim: document.getElementById('svgFrontArcDim'),
+      svgFrontArcText: document.getElementById('svgFrontArcText'),
+      svgWidthBar: document.getElementById('svgWidthBar'),
+      svgWidthLabel: document.getElementById('svgWidthLabel'),
+      svgSideShim: document.getElementById('svgSideShim'),
+      svgSideShimText: document.getElementById('svgSideShimText'),
+      svgTiltedDisc: document.getElementById('svgTiltedDisc'),
+      svgSideCutPoly: document.getElementById('svgSideCutPoly'),
+      svgSideCutter: document.getElementById('svgSideCutter'),
+      svgSideDepthLine: document.getElementById('svgSideDepthLine'),
+      svgSideDepthTick1: document.getElementById('svgSideDepthTick1'),
+      svgSideDepthTick2: document.getElementById('svgSideDepthTick2'),
+      svgSideDepthText: document.getElementById('svgSideDepthText'),
+      svgSideAngleText: document.getElementById('svgSideAngleText'),
+
+      // Действия
+      copyBtn: document.getElementById('copyBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      toast: document.getElementById('toast')
+    };
+
+    let lastSummaryText = '';
+
+    /**
+     * Связывание числового поля и ползунка
+     */
+    function bindInputAndSlider(inputEl, sliderEl, stateKey, minVal, maxVal) {
+      inputEl.addEventListener('input', () => {
+        let val = parseFloat(inputEl.value);
+        if (isNaN(val)) return;
+        val = Math.max(minVal, Math.min(maxVal, val));
+        state[stateKey] = val;
+        if (val >= parseFloat(sliderEl.min) && val <= parseFloat(sliderEl.max)) {
+          sliderEl.value = val;
+        }
+        recalculate();
+      });
+
+      inputEl.addEventListener('blur', () => {
+        let val = parseFloat(inputEl.value);
+        if (isNaN(val) || val < minVal) val = minVal;
+        if (val > maxVal) val = maxVal;
+        state[stateKey] = val;
+        inputEl.value = val;
+        recalculate();
+      });
+
+      sliderEl.addEventListener('input', () => {
+        const val = parseFloat(sliderEl.value);
+        state[stateKey] = val;
+        inputEl.value = val;
+        recalculate();
+      });
+    }
+
+    /**
+     * Точное вычисление объема торцевого серповидного выреза V(h_max) в см³
+     * V(h_max) = 2 * b * R_ср * [ (h_max - R_ср * tan(α)) * φ_max + R_ср * tan(α) * sin(φ_max) ]
+     * Все линейные величины (hMaxCm, rMidCm, bCm) передаются в сантиметрах.
+     */
+    function calcFaceGrooveVolumeCm3(hMaxCm, rMidCm, bCm, tanAlpha) {
+      if (hMaxCm <= 0 || rMidCm <= 0 || bCm <= 0 || tanAlpha <= 0) return 0;
+
+      const dropFull = 2 * rMidCm * tanAlpha; // перепад высоты торца по всему диаметру
+      let phiMax = 0;
+
+      if (hMaxCm >= dropFull) {
+        // Резец берет по всей окружности 360°
+        phiMax = Math.PI;
+      } else {
+        const cosPhi = 1 - hMaxCm / (rMidCm * tanAlpha);
+        const clampedCos = Math.max(-1, Math.min(1, cosPhi));
+        phiMax = Math.acos(clampedCos);
+      }
+
+      const term1 = (hMaxCm - rMidCm * tanAlpha) * phiMax;
+      const term2 = rMidCm * tanAlpha * Math.sin(phiMax);
+      return 2 * bCm * rMidCm * (term1 + term2);
+    }
+
+    /**
+     * Решение уравнения V(h_max) = targetVolumeCm3 методом бисекции (55 итераций)
+     */
+    function solveMaxDepthCm(targetVolumeCm3, rMidCm, bCm, tanAlpha) {
+      if (targetVolumeCm3 <= 0 || rMidCm <= 0 || bCm <= 0 || tanAlpha <= 0) return 0;
+
+      let low = 0;
+      // Верхняя граница поиска: заведомо больше глубины полного кругового врезания + высота цилиндра нужного объема
+      const fullCircleDepth = 2 * rMidCm * tanAlpha;
+      const cylinderHeight = targetVolumeCm3 / (2 * Math.PI * rMidCm * bCm);
+      let high = fullCircleDepth + cylinderHeight + 1.0;
+
+      for (let i = 0; i < 55; i++) {
+        const mid = 0.5 * (low + high);
+        const vol = calcFaceGrooveVolumeCm3(mid, rMidCm, bCm, tanAlpha);
+        if (vol < targetVolumeCm3) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      return 0.5 * (low + high);
+    }
+
+    /**
+     * Главный расчет и обновление интерфейса
+     */
+    function recalculate() {
+      let warnings = [];
+
+      // 1. Вычисление тангенса угла наклона tan(α) и самого угла α
+      let tanAlpha = 0;
+      let alphaDeg = 0;
+
+      if (state.tiltMode === 'angle') {
+        alphaDeg = Math.max(0.05, state.angleDeg);
+        tanAlpha = Math.tan((alphaDeg * Math.PI) / 180);
+      } else if (state.tiltMode === 'shim') {
+        const t = Math.max(0.05, state.shimThickness);
+        const dBase = Math.max(10, state.shimBaseDia);
+        // Для 3-кулачкового патрона плечо наклона = 0.75 * D_заж
+        tanAlpha = t / (0.75 * dBase);
+        alphaDeg = (Math.atan(tanAlpha) * 180) / Math.PI;
+      } else {
+        // runout: ΔZ / D_изм
+        const dz = Math.max(0.05, state.runoutDeltaZ);
+        const dMeas = Math.max(10, state.runoutMeasureDia);
+        tanAlpha = dz / dMeas;
+        alphaDeg = (Math.atan(tanAlpha) * 180) / Math.PI;
+      }
+
+      els.effectiveAngleBadge.textContent = `α = ${alphaDeg.toFixed(2)}°`;
+
+      // 2. Геометрия торцевой канавки: D_нач, D_кон, b, D_ср
+      const dStartMm = Math.max(20, state.dStart);
+      let dEndMm = 0;
+      let widthBMm = 0;
+
+      if (state.grooveMode === 'width') {
+        widthBMm = Math.max(0.5, state.widthB);
+        if (state.feedDirection === 'inward') {
+          dEndMm = dStartMm - 2 * widthBMm;
+          if (dEndMm < 10) {
+            dEndMm = 10;
+            widthBMm = Math.max(0.5, (dStartMm - dEndMm) / 2);
+            warnings.push(`Слишком большая ширина канавки b: конечный диаметр уперся в минимальный предел (${dEndMm.toFixed(1)} мм).`);
+          }
+        } else {
+          dEndMm = dStartMm + 2 * widthBMm;
+        }
+      } else {
+        dEndMm = Math.max(10, state.dEnd);
+        widthBMm = Math.abs(dStartMm - dEndMm) / 2;
+        if (widthBMm < 0.2) {
+          widthBMm = 0.2;
+          warnings.push('Диаметры D_нач и D_кон практически совпадают — ширина канавки близка к нулю.');
+        }
+      }
+
+      const dMidMm = (dStartMm + dEndMm) / 2;
+      const rMidMm = dMidMm / 2;
+
+      els.dMidBadge.innerHTML = `D<sub>ср</sub> = ${dMidMm.toFixed(1)} мм`;
+
+      // 3. Пересчет фактической массы съема m_факт и объема V
+      let massFact = Math.max(0.1, state.massMachine);
+      if (state.adjustRadius && dMidMm > 0) {
+        massFact = state.massMachine * (state.rimDiameter / dMidMm);
+      }
+
+      const density = Math.max(0.1, state.density);
+      const targetVolumeCm3 = massFact / density;
+
+      // 4. Численное решение интеграла объема для нахождения h_max
+      const rMidCm = rMidMm / 10;
+      const bCm = widthBMm / 10;
+      const hMaxCm = solveMaxDepthCm(targetVolumeCm3, rMidCm, bCm, tanAlpha);
+      const hMaxMm = hMaxCm * 10;
+
+      // 5. Вычисление длины дуги серпа L_дуги и угла охвата
+      const dropFullCm = 2 * rMidCm * tanAlpha;
+      let phiMax = 0;
+      let isFullCircle = false;
+
+      if (hMaxCm >= dropFullCm) {
+        phiMax = Math.PI;
+        isFullCircle = true;
+      } else {
+        const cosPhi = Math.max(-1, Math.min(1, 1 - hMaxCm / (rMidCm * tanAlpha)));
+        phiMax = Math.acos(cosPhi);
+      }
+
+      const arcLenMm = 2 * rMidMm * phiMax;
+      const arcAngleDeg = ((2 * phiMax) * 180) / Math.PI;
+      const arcPercent = (arcAngleDeg / 360) * 100;
+
+      // Технологические проверки
+      if (isFullCircle) {
+        warnings.push(
+          `При текущем угле наклона (${alphaDeg.toFixed(2)}°) и ширине канавки (${widthBMm.toFixed(1)} мм) глубина врезания превысила перепад торца — канавка замкнется в полный круг 360°. Увеличьте угол наклона α или ширину канавки b, чтобы съем оставался серповидным.`
+        );
+      } else if (arcAngleDeg > 240) {
+        warnings.push(
+          `Угол охвата дуги (${arcAngleDeg.toFixed(0)}°) превышает 240° — серп получается слишком длинным, эффективность балансировки снижается. Рекомендуется увеличить угол наклона α или ширину канавки b.`
+        );
+      }
+
+      if (hMaxMm > 12) {
+        warnings.push(
+          `Расчетная глубина врезания по оси Z (${hMaxMm.toFixed(2)} мм) велика для стенки диска — проверьте толщину металла в зоне проточки.`
+        );
+      }
+
+      // 6. Обновление карточек результатов
+      els.resDepthValue.textContent = hMaxMm.toFixed(2);
+      els.resDEndValue.textContent = dEndMm.toFixed(1);
+      els.resDEndSub.innerHTML = `От D<sub>нач</sub> = <strong class="text-slate-200 font-mono">${dStartMm.toFixed(1)} мм</strong> (ширина <strong class="text-slate-200 font-mono">b = ${widthBMm.toFixed(1)} мм</strong>)`;
+
+      els.resArcLenValue.textContent = arcLenMm.toFixed(1);
+      els.resArcAngleSub.innerHTML = `Угол охвата: <strong class="text-slate-200 font-mono">${arcAngleDeg.toFixed(1)}°</strong> (${arcPercent.toFixed(1)}% окружности)`;
+
+      els.resMassFactValue.textContent = massFact.toFixed(1);
+      els.resVolumeSub.innerHTML = `Объем металла: <strong class="text-slate-200 font-mono">V = ${targetVolumeCm3.toFixed(2)} см³</strong>`;
+
+      if (warnings.length > 0) {
+        els.warningBanner.classList.remove('hidden');
+        els.warningText.textContent = warnings.join(' ');
+      } else {
+        els.warningBanner.classList.add('hidden');
+      }
+
+      // 7. Обновление пошаговой памятки для токаря
+      updateOperatorSteps(alphaDeg, dStartMm, dEndMm, widthBMm, hMaxMm, arcLenMm, arcAngleDeg);
+
+      // 8. Обновление SVG-схемы
+      updateSvgDiagram(alphaDeg, dStartMm, dEndMm, widthBMm, hMaxMm, arcLenMm, phiMax);
+
+      // 9. Формирование текста для копирования
+      lastSummaryText = [
+        `КАРТА НАЛАДКИ: ТОРЦЕВАЯ БАЛАНСИРОВКА КОЛЕСА`,
+        `=============================================`,
+        `1. Наклон детали: α = ${alphaDeg.toFixed(2)}°` +
+          (state.tiltMode === 'shim' ? ` (пластина t = ${state.shimThickness} мм на D_заж = ${state.shimBaseDia} мм)` : '') +
+          (state.tiltMode === 'runout' ? ` (биение ΔZ = ${state.runoutDeltaZ} мм на D_изм = ${state.runoutMeasureDia} мм)` : ''),
+        `2. Материал: ρ = ${density.toFixed(2)} г/см³`,
+        `3. Масса станок / факт: ${state.massMachine.toFixed(1)} г / ${massFact.toFixed(1)} г (V = ${targetVolumeCm3.toFixed(2)} см³)`,
+        `---------------------------------------------`,
+        `ПАРАМЕТРЫ ТОРЦЕВОЙ КАНАВКИ:`,
+        `• Диаметр начала D_нач: ${dStartMm.toFixed(1)} мм`,
+        `• Конечный диаметр D_кон: ${dEndMm.toFixed(1)} мм`,
+        `• Радиальная ширина b: ${widthBMm.toFixed(1)} мм (D_ср = ${dMidMm.toFixed(1)} мм)`,
+        `• ГЛУБИНА ВРЕЗАНИЯ h_max (по Z): ${hMaxMm.toFixed(2)} мм`,
+        `• Контрольная длина дуги L_дуги: ${arcLenMm.toFixed(1)} мм (${arcAngleDeg.toFixed(1)}°)`
+      ].join('\n');
+    }
+
+    /**
+     * Генерация пошаговой памятки для токаря с актуальными цифрами
+     */
+    function updateOperatorSteps(alphaDeg, dStartMm, dEndMm, widthBMm, hMaxMm, arcLenMm, arcAngleDeg) {
+      let step1Html = '';
+      if (state.tiltMode === 'shim') {
+        step1Html = `Установите под один кулачок 3-кулачкового патрона пластину толщиной <strong class="font-mono text-amber-400">${state.shimThickness.toFixed(1)} мм</strong> на диаметре опоры <strong class="font-mono text-white">${state.shimBaseDia.toFixed(0)} мм</strong> (угол перекоса <strong class="font-mono text-amber-400">${alphaDeg.toFixed(2)}°</strong>). Совместите тяжелое место диска с этим кулачком.`;
+      } else if (state.tiltMode === 'runout') {
+        step1Html = `Выставьте деталь с перекосом так, чтобы размах торцевого биения по индикатору на диаметре <strong class="font-mono text-white">${state.runoutMeasureDia.toFixed(0)} мм</strong> составил <strong class="font-mono text-amber-400">ΔZ = ${state.runoutDeltaZ.toFixed(1)} мм</strong> (угол <strong class="font-mono text-amber-400">${alphaDeg.toFixed(2)}°</strong>).`;
+      } else {
+        step1Html = `Зажмите колесо в патроне с наклоном <strong class="font-mono text-amber-400">α = ${alphaDeg.toFixed(2)}°</strong> так, чтобы наиболее выступающая часть торца соответствовала тяжелой точке дисбаланса.`;
+      }
+
+      const directionText = dEndMm < dStartMm ? 'к центру' : 'от центра';
+
+      els.operatorStepsList.innerHTML = `
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 border border-amber-500/40">1</span>
+          <span>${step1Html}</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 border border-amber-500/40">2</span>
+          <span>Подведите токарный резец на диаметр <strong class="font-mono text-cyan-400">D<sub>нач</sub> = ${dStartMm.toFixed(1)} мм</strong> и зафиксируйте «ноль» по оси <strong class="font-mono text-white">Z</strong> в момент первого легкого касания выступающего торца.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 border border-amber-500/40">3</span>
+          <span>Углубитесь по оси <strong class="font-mono text-amber-400">Z на ${hMaxMm.toFixed(2)} мм</strong> от точки касания и проточите торцевую канавку ${directionText} до диаметра <strong class="font-mono text-cyan-400">D<sub>кон</sub> = ${dEndMm.toFixed(1)} мм</strong> (ширина канавки <strong class="font-mono text-white">b = ${widthBMm.toFixed(1)} мм</strong>).</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 border border-emerald-500/40">4</span>
+          <span>Визуально проконтролируйте следы резания на торце: длина серповидной канавки по дуге должна составить <strong class="font-mono text-emerald-400">≈ ${arcLenMm.toFixed(1)} мм</strong> (сектор <strong class="font-mono text-white">${arcAngleDeg.toFixed(0)}°</strong>).</span>
+        </li>
+      `;
+    }
+
+    /**
+     * Динамическая отрисовка интерактивной SVG-схемы
+     */
+    function updateSvgDiagram(alphaDeg, dStartMm, dEndMm, widthBMm, hMaxMm, arcLenMm, phiMax) {
+      const cx = 168;
+      const cy = 158;
+
+      // Масштабируем радиусы для красивого отображения внутри кольца [42..98] px
+      const maxD = Math.max(dStartMm, dEndMm, 100);
+      const minD = Math.min(dStartMm, dEndMm);
+      const scale = 88 / maxD;
+
+      let rOuter = Math.min(96, Math.max(54, maxD * scale));
+      let rInner = Math.max(42, minD * scale);
+      if (rOuter - rInner < 7) {
+        rInner = rOuter - 7;
+      }
+
+      els.svgCircleOuter.setAttribute('r', rOuter.toFixed(1));
+      els.svgCircleInner.setAttribute('r', rInner.toFixed(1));
+
+      // Сектор серповидной канавки (сверху, симметрично относительно -90° / 12 часов)
+      const clampedPhi = Math.min(Math.PI * 0.96, Math.max(0.18, phiMax));
+      const startAngle = -Math.PI / 2 - clampedPhi;
+      const endAngle = -Math.PI / 2 + clampedPhi;
+      const largeArcFlag = clampedPhi > Math.PI / 2 ? 1 : 0;
+
+      const xOut1 = cx + rOuter * Math.cos(startAngle);
+      const yOut1 = cy + rOuter * Math.sin(startAngle);
+      const xOut2 = cx + rOuter * Math.cos(endAngle);
+      const yOut2 = cy + rOuter * Math.sin(endAngle);
+
+      const xIn2 = cx + rInner * Math.cos(endAngle);
+      const yIn2 = cy + rInner * Math.sin(endAngle);
+      const xIn1 = cx + rInner * Math.cos(startAngle);
+      const yIn1 = cy + rInner * Math.sin(startAngle);
+
+      const sectorPath = [
+        `M ${xOut1.toFixed(1)} ${yOut1.toFixed(1)}`,
+        `A ${rOuter.toFixed(1)} ${rOuter.toFixed(1)} 0 ${largeArcFlag} 1 ${xOut2.toFixed(1)} ${yOut2.toFixed(1)}`,
+        `L ${xIn2.toFixed(1)} ${yIn2.toFixed(1)}`,
+        `A ${rInner.toFixed(1)} ${rInner.toFixed(1)} 0 ${largeArcFlag} 0 ${xIn1.toFixed(1)} ${yIn1.toFixed(1)}`,
+        `Z`
+      ].join(' ');
+
+      els.svgGrooveSector.setAttribute('d', sectorPath);
+
+      // Размерная дуга L_дуги снаружи
+      const rDim = rOuter + 9;
+      const xDim1 = cx + rDim * Math.cos(startAngle);
+      const yDim1 = cy + rDim * Math.sin(startAngle);
+      const xDim2 = cx + rDim * Math.cos(endAngle);
+      const yDim2 = cy + rDim * Math.sin(endAngle);
+
+      els.svgFrontArcDim.setAttribute(
+        'd',
+        `M ${xDim1.toFixed(1)} ${yDim1.toFixed(1)} A ${rDim.toFixed(1)} ${rDim.toFixed(1)} 0 ${largeArcFlag} 1 ${xDim2.toFixed(1)} ${yDim2.toFixed(1)}`
+      );
+      els.svgFrontArcText.textContent = `Lдуги = ${arcLenMm.toFixed(1)} мм`;
+
+      // Метка ширины канавки b справа на горизонтальной оси
+      els.svgWidthBar.setAttribute('x1', (cx + rInner).toFixed(1));
+      els.svgWidthBar.setAttribute('x2', (cx + rOuter).toFixed(1));
+      els.svgWidthLabel.setAttribute('x', (cx + rOuter + 5).toFixed(1));
+      els.svgWidthLabel.textContent = `b=${widthBMm.toFixed(1)}`;
+
+      // Правый вид: разрез сбоку
+      const visualAngle = Math.min(20, Math.max(4, alphaDeg * 3.5));
+      els.svgTiltedDisc.setAttribute('transform', `translate(505, 158) rotate(${-visualAngle.toFixed(1)})`);
+
+      const shimW = Math.min(18, Math.max(4, visualAngle * 0.75));
+      els.svgSideShim.setAttribute('width', shimW.toFixed(1));
+      els.svgSideShimText.textContent =
+        state.tiltMode === 'shim' ? `t=${state.shimThickness}мм` : `α=${alphaDeg.toFixed(1)}°`;
+
+      const visDepth = Math.min(30, Math.max(6, hMaxMm * 3.2));
+      const visGrooveH = Math.min(28, Math.max(8, widthBMm * 1.1));
+      const rightFaceX = 562;
+      const cutX = rightFaceX - visDepth;
+      const grooveTopY = 82;
+      const grooveBotY = grooveTopY + visGrooveH;
+
+      els.svgSideCutPoly.setAttribute(
+        'points',
+        `${cutX.toFixed(1)},${grooveTopY} ${rightFaceX},${grooveTopY} ${rightFaceX},${grooveBotY.toFixed(1)} ${cutX.toFixed(1)},${grooveBotY.toFixed(1)}`
+      );
+      els.svgSideCutter.setAttribute('transform', `translate(${cutX.toFixed(1)}, ${grooveBotY.toFixed(1)})`);
+
+      els.svgSideDepthLine.setAttribute('x1', cutX.toFixed(1));
+      els.svgSideDepthLine.setAttribute('x2', rightFaceX);
+      els.svgSideDepthTick1.setAttribute('x1', cutX.toFixed(1));
+      els.svgSideDepthTick1.setAttribute('x2', cutX.toFixed(1));
+      els.svgSideDepthText.setAttribute('x', ((cutX + rightFaceX) / 2).toFixed(1));
+      els.svgSideDepthText.textContent = `hmax = ${hMaxMm.toFixed(2)}`;
+      els.svgSideAngleText.textContent = `α = ${alphaDeg.toFixed(2)}°`;
+    }
+
+    /**
+     * Переключение способа задания наклона (угол / пластина / биение)
+     */
+    function setTiltMode(mode) {
+      state.tiltMode = mode;
+      const activeCls = 'py-2 px-2 rounded-lg text-xs font-semibold bg-industrial-700 text-amber-400 border border-amber-500/30 transition text-center';
+      const inactiveCls = 'py-2 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center';
+
+      els.tiltModeAngleBtn.className = mode === 'angle' ? activeCls : inactiveCls;
+      els.tiltModeShimBtn.className = mode === 'shim' ? activeCls : inactiveCls;
+      els.tiltModeRunoutBtn.className = mode === 'runout' ? activeCls : inactiveCls;
+
+      els.tiltAngleWrap.classList.toggle('hidden', mode !== 'angle');
+      els.tiltShimWrap.classList.toggle('hidden', mode !== 'shim');
+      els.tiltRunoutWrap.classList.toggle('hidden', mode !== 'runout');
+
+      recalculate();
+    }
+
+    /**
+     * Переключение режима задания канавки (D_нач + b или D_нач + D_кон)
+     */
+    function setGrooveMode(mode) {
+      state.grooveMode = mode;
+      const activeCls = 'py-2 px-2.5 rounded-lg text-xs font-semibold bg-industrial-700 text-amber-400 border border-amber-500/30 transition text-center';
+      const inactiveCls = 'py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center';
+
+      els.grooveModeWidthBtn.className = mode === 'width' ? activeCls : inactiveCls;
+      els.grooveModeEndBtn.className = mode === 'end' ? activeCls : inactiveCls;
+
+      els.grooveByWidthWrap.classList.toggle('hidden', mode !== 'width');
+      els.grooveByEndWrap.classList.toggle('hidden', mode !== 'end');
+
+      recalculate();
+    }
+
+    /**
+     * Переключение направления радиальной подачи по торцу
+     */
+    function setFeedDirection(dir) {
+      state.feedDirection = dir;
+      const activeCls = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/50 transition text-left';
+      const inactiveCls = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-industrial-800 text-slate-400 border border-industrial-700 hover:text-white transition text-left';
+
+      els.dirInwardBtn.className = dir === 'inward' ? activeCls : inactiveCls;
+      els.dirOutwardBtn.className = dir === 'outward' ? activeCls : inactiveCls;
+
+      recalculate();
+    }
+
+    /**
+     * Копирование карты наладки в буфер обмена
+     */
+    function copySummary() {
+      const textarea = document.createElement('textarea');
+      textarea.value = lastSummaryText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        els.toast.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => {
+          els.toast.classList.add('translate-y-20', 'opacity-0');
+        }, 2400);
+      } catch (err) {
+        console.error('Ошибка копирования:', err);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /**
+     * Сброс всех параметров к исходным
+     */
+    function resetAll() {
+      state.angleDeg = 2.0;
+      state.shimThickness = 6.0;
+      state.shimBaseDia = 230;
+      state.runoutDeltaZ = 12.0;
+      state.runoutMeasureDia = 350;
+      state.dStart = 360.0;
+      state.widthB = 10.0;
+      state.dEnd = 340.0;
+      state.density = 2.70;
+      state.isCustomDensity = false;
+      state.massMachine = 20.0;
+      state.adjustRadius = true;
+      state.rimDiameter = 406;
+
+      els.angleInput.value = 2.0;
+      els.angleSlider.value = 2.0;
+      els.shimThicknessInput.value = 6.0;
+      els.shimThicknessSlider.value = 6.0;
+      els.shimBaseDiaInput.value = 230;
+      els.shimBaseDiaSlider.value = 230;
+      els.runoutDeltaZInput.value = 12.0;
+      els.runoutDeltaZSlider.value = 12.0;
+      els.runoutMeasureDiaInput.value = 350;
+      els.runoutMeasureDiaSlider.value = 350;
+
+      els.dStartInput.value = 360;
+      els.dStartSlider.value = 360;
+      els.widthBInput.value = 10.0;
+      els.widthBSlider.value = 10.0;
+      els.dEndInput.value = 340;
+      els.dEndSlider.value = 340;
+
+      els.materialSelect.value = '2.70';
+      els.customDensityWrap.classList.add('hidden');
+      els.customDensityInput.value = '2.70';
+      els.densityBadge.textContent = 'ρ = 2.70 г/см³';
+
+      els.massInput.value = 20;
+      els.massSlider.value = 20;
+      els.adjustRadiusToggle.checked = true;
+      els.rimDiameterWrap.classList.remove('hidden');
+      els.rimDiameterInput.value = 406;
+      els.rimDiameterSlider.value = 406;
+
+      setTiltMode('angle');
+      setGrooveMode('width');
+      setFeedDirection('inward');
+    }
+
+    // Регистрация обработчиков событий
+    els.tiltModeAngleBtn.addEventListener('click', () => setTiltMode('angle'));
+    els.tiltModeShimBtn.addEventListener('click', () => setTiltMode('shim'));
+    els.tiltModeRunoutBtn.addEventListener('click', () => setTiltMode('runout'));
+
+    els.grooveModeWidthBtn.addEventListener('click', () => setGrooveMode('width'));
+    els.grooveModeEndBtn.addEventListener('click', () => setGrooveMode('end'));
+
+    els.dirInwardBtn.addEventListener('click', () => setFeedDirection('inward'));
+    els.dirOutwardBtn.addEventListener('click', () => setFeedDirection('outward'));
+
+    els.materialSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === 'custom') {
+        state.isCustomDensity = true;
+        els.customDensityWrap.classList.remove('hidden');
+        state.density = parseFloat(els.customDensityInput.value) || 2.70;
+      } else {
+        state.isCustomDensity = false;
+        els.customDensityWrap.classList.add('hidden');
+        state.density = parseFloat(val);
+      }
+      els.densityBadge.textContent = `ρ = ${state.density.toFixed(2)} г/см³`;
+      recalculate();
+    });
+
+    els.customDensityInput.addEventListener('input', () => {
+      const val = parseFloat(els.customDensityInput.value);
+      if (!isNaN(val) && val > 0) {
+        state.density = val;
+        els.densityBadge.textContent = `ρ = ${state.density.toFixed(2)} г/см³`;
+        recalculate();
+      }
+    });
+
+    els.adjustRadiusToggle.addEventListener('change', (e) => {
+      state.adjustRadius = e.target.checked;
+      els.rimDiameterWrap.classList.toggle('hidden', !state.adjustRadius);
+      recalculate();
+    });
+
+    // Привязка всех пар поле + ползунок
+    bindInputAndSlider(els.angleInput, els.angleSlider, 'angleDeg', 0.1, 25);
+    bindInputAndSlider(els.shimThicknessInput, els.shimThicknessSlider, 'shimThickness', 0.2, 50);
+    bindInputAndSlider(els.shimBaseDiaInput, els.shimBaseDiaSlider, 'shimBaseDia', 40, 1000);
+    bindInputAndSlider(els.runoutDeltaZInput, els.runoutDeltaZSlider, 'runoutDeltaZ', 0.1, 100);
+    bindInputAndSlider(els.runoutMeasureDiaInput, els.runoutMeasureDiaSlider, 'runoutMeasureDia', 40, 1000);
+
+    bindInputAndSlider(els.dStartInput, els.dStartSlider, 'dStart', 30, 1200);
+    bindInputAndSlider(els.widthBInput, els.widthBSlider, 'widthB', 0.5, 200);
+    bindInputAndSlider(els.dEndInput, els.dEndSlider, 'dEnd', 20, 1200);
+
+    bindInputAndSlider(els.massInput, els.massSlider, 'massMachine', 0.5, 500);
+    bindInputAndSlider(els.rimDiameterInput, els.rimDiameterSlider, 'rimDiameter', 80, 1200);
+
+    els.copyBtn.addEventListener('click', copySummary);
+    els.resetBtn.addEventListener('click', resetAll);
+
+    // Первый запуск расчета
+    window.addEventListener('DOMContentLoaded', recalculate);
+  </script>
+</body>
+</html>
